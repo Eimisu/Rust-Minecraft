@@ -1,0 +1,14 @@
+[package]
+name = "rustcraft-macroquad-probe"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "../src/lib.rs"
+
+[[bin]]
+name = "macroquad_probe"
+path = "probe.rs"
+
+[dependencies]
+macroquad = { version = "=0.4.16", default-features = false }

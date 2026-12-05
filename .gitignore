@@ -1,0 +1,11 @@
+/target/
+/dist/
+/logs/
+/AI_HANDOFF.md
+/.codex/
+.DS_Store
+__pycache__/
+.env
+.env.*
+/assets/icon.png
+/scripts/draw_grass_icon.py

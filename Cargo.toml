@@ -1,0 +1,18 @@
+[package]
+name = "rustcraft"
+version = "0.1.0"
+edition = "2024"
+description = "A first-person voxel sandbox for macOS"
+
+[dependencies]
+macroquad = { version = "0.4.14", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+crc32fast = "1"
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rodio = { version = "=0.23.0", default-features = false, features = ["playback", "lewton"] }
+
+[profile.release]
+lto = "thin"

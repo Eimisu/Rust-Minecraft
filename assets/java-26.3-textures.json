@@ -1,0 +1,87 @@
+{
+  "source": "misode/mcmeta",
+  "version": "26.3",
+  "commit": "79962f2b091fb6213b425b277a8725d737f3def8",
+  "files": [
+    {
+      "path": "assets/minecraft/textures/block/grass_block_top.png",
+      "sha256": "52f44b64ce884a13dfe35e4b4da2e35898b790dd4d7a5ea536f1b0c0d56d29b4"
+    },
+    {
+      "path": "assets/minecraft/textures/block/grass_block_side.png",
+      "sha256": "76a677640eb91d6a9aed844bc66e329b1894f89e241a0071333b6678c0854580"
+    },
+    {
+      "path": "assets/minecraft/textures/block/grass_block_side_overlay.png",
+      "sha256": "872056682c3b059c04aba88f8b4e706f2526b907e1acef12626a9f912f573a85"
+    },
+    {
+      "path": "assets/minecraft/textures/block/dirt.png",
+      "sha256": "67197d5371efc3ca1638217c38349665dbd5a977b47bfb20075c858dff87d510"
+    },
+    {
+      "path": "assets/minecraft/textures/block/stone.png",
+      "sha256": "b5e10adc72442bfb257ce7ba0b9bbe36475a0c8cdfec89b80dc9517203ff3e9f"
+    },
+    {
+      "path": "assets/minecraft/textures/block/sand.png",
+      "sha256": "3be385d7e4402f24327dacbf7557d622e7d0cef4650e582457d144d90476f106"
+    },
+    {
+      "path": "assets/minecraft/textures/block/water_still.png",
+      "sha256": "683df6ad9c23a50b7ce9323a5fe231aa79f94a63c6d750f3cf87a1fd44422551"
+    },
+    {
+      "path": "assets/minecraft/textures/block/poplar_log.png",
+      "sha256": "39e3f1f461a81f3a43d1029d55e7f7f51e93cd42e719e53ac007fcd6c8f3a914"
+    },
+    {
+      "path": "assets/minecraft/textures/block/poplar_log_top.png",
+      "sha256": "8c1141ed6ea5d08fe2ded2b228570cbb7365188f943db8cd4a2fff0c991a88dc"
+    },
+    {
+      "path": "assets/minecraft/textures/block/yellow_poplar_leaves.png",
+      "sha256": "0e8ca09d050fad6854aa0d4b9b58907522141f05bc236a568734531fa3574c52"
+    },
+    {
+      "path": "assets/minecraft/textures/block/red_shrub.png",
+      "sha256": "b6d0eb1dc428766e2184c075187b3f776b7af02611e42517bb08f50e078192f5"
+    },
+    {
+      "path": "assets/minecraft/textures/block/shelf_mushroom_stage0.png",
+      "sha256": "d49b4be265bad489771ece8abe5ec6a2d69e83ba406d7a86a50321e5b2572675"
+    },
+    {
+      "path": "assets/minecraft/textures/block/poplar_planks.png",
+      "sha256": "06ed0071fc45228f4c0e4c4cddd3dd810e1c73d954d1338c728817b6f1cbe575"
+    },
+    {
+      "path": "assets/minecraft/textures/block/cobblestone.png",
+      "sha256": "bcda95fdf5afa91747657aa198fc0b69ebf44141de30a718075f74045e9a5def"
+    },
+    {
+      "path": "assets/minecraft/textures/block/cyan_wool.png",
+      "sha256": "68706949a22ed0877a42ddca38e5ec428039d52ff23e6614f2900e33cb759303"
+    },
+    {
+      "path": "assets/minecraft/textures/block/orange_concrete.png",
+      "sha256": "a4bba5accd14ce61b6d7530630de02b4f33aa306894c72817c725be8de91bd9e"
+    },
+    {
+      "path": "assets/minecraft/textures/block/bricks.png",
+      "sha256": "3242cb8e441c940156633b0d867e08c887ddaeaa32343b212d4b1e5ca3dae123"
+    },
+    {
+      "path": "assets/minecraft/textures/block/glass.png",
+      "sha256": "cb89c706dce86eac3123cef087d359b5f23098b658a468fb91662b4a9922bcd0"
+    },
+    {
+      "path": "assets/minecraft/textures/block/sea_lantern.png",
+      "sha256": "4211d9c9d541f7b83357643882d0d90d74114c4e5a4f9daf088fc62fec3ace6c"
+    },
+    {
+      "path": "assets/minecraft/textures/block/bedrock.png",
+      "sha256": "a71e7dce773df8c797506296f58eca840e53ceb3319bc405af7e15e5c25551da"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+[package]
+name = "rustcraft-render-probe"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bevy = { version = "=0.20.1", optional = true, default-features = false, features = ["std", "async_executor", "multi_threaded", "bevy_asset", "bevy_core_pipeline", "bevy_log", "bevy_pbr", "bevy_render", "bevy_window", "bevy_winit"] }
+pollster = { version = "=0.4.0", optional = true }
+winit = { version = "=0.30.13", optional = true }
+wgpu = { version = "=30.0.2", optional = true, default-features = false, features = ["std", "metal", "wgsl"] }
+
+[features]
+bevy-probe = ["dep:bevy"]
+winit-probe = ["dep:pollster", "dep:wgpu", "dep:winit"]
+chunk-probe = ["dep:pollster", "dep:wgpu", "wgpu/counters"]
+bevy-chunk-probe = ["bevy-probe", "dep:wgpu", "wgpu/counters"]
+
+[[bin]]
+name = "bevy_probe"
+path = "src/bin/bevy_probe.rs"
+required-features = ["bevy-probe"]
+
+[[bin]]
+name = "winit_probe"
+path = "src/bin/winit_probe.rs"
+required-features = ["winit-probe"]
+
+[[bin]]
+name = "wgpu_chunk_probe"
+path = "src/bin/wgpu_chunk_probe.rs"
+required-features = ["chunk-probe"]
+
+[[bin]]
+name = "bevy_chunk_probe"
+path = "src/bin/bevy_chunk_probe.rs"
+required-features = ["bevy-chunk-probe"]
