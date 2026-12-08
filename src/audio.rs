@@ -4,7 +4,7 @@ use rodio::buffer::SamplesBuffer;
 use rodio::stream::MixerDeviceSink;
 use rodio::{Decoder, DeviceSinkBuilder, Source, SpatialPlayer};
 use rustcraft::player::Player;
-use rustcraft::simulation::BlockBreak;
+use rustcraft::simulation::{BlockBreak, BlockPlacement};
 use rustcraft::world::Block;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use std::io::{self, Cursor, Read};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-const EVENTS: [&str; 10] = [
+const EVENTS: [&str; 16] = [
     "stone",
     "grass",
     "gravel",
@@ -24,25 +24,52 @@ const EVENTS: [&str; 10] = [
     "shelf_mushroom",
     "wool",
     "glass",
+    "deepslate",
+    "cobbled_deepslate",
+    "metal",
+    "crop",
+    "ladder",
+    "slime_block",
 ];
 const MAX_VOICES: usize = 16;
 const MAX_CLIP_SAMPLES: usize = 192_000;
 const MAX_CLIP_BYTES: u64 = 128 * 1024;
+const DRINK_EVENT: &str = "entity.generic.drink";
 
 fn event(block: Block) -> Option<&'static str> {
     Some(match block.item() {
         Block::Grass => "grass",
-        Block::Soil => "gravel",
+        Block::Soil | Block::Gravel => "gravel",
         Block::Sand => "sand",
-        Block::PoplarLog | Block::PoplarPlanks => "wood",
-        Block::PoplarLeaves => "poplar_leaves",
+        Block::PoplarLog | Block::PoplarPlanks | Block::OakLog | Block::OakPlanks
+        | Block::PoplarSlab | Block::Chest | Block::CraftingTable | Block::Composter
+        | Block::LeverFloorNorth | Block::OakButtonFloorNorth | Block::OakPressurePlate => "wood",
+        Block::PoplarLeaves | Block::OrangePoplarLeaves | Block::RedPoplarLeaves => "poplar_leaves",
         Block::RedShrub => "red_shrub",
         Block::ShelfMushroom => "shelf_mushroom",
         Block::Wool => "wool",
         Block::Glass | Block::Light => "glass",
-        Block::Stone | Block::Cobble | Block::AmberConcrete | Block::Brick | Block::Bedrock => {
-            "stone"
-        }
+        Block::Deepslate | Block::DeepslateIronOre | Block::DeepslateRedstoneOre | Block::DeepslateDiamondOre => "deepslate",
+        Block::CobbledDeepslate => "cobbled_deepslate",
+        Block::Hopper | Block::Cauldron | Block::RedstoneBlock
+        | Block::LightWeightedPressurePlate | Block::HeavyWeightedPressurePlate => "metal",
+        Block::WheatCrop0 => "crop",
+        Block::RedstoneTorch => "ladder",
+        Block::SlimeBlock => "slime_block",
+        Block::Furnace | Block::BlastFurnace | Block::SmoothStone
+        | Block::DispenserNorth | Block::DropperNorth | Block::ObserverNorth
+        | Block::PistonNorth | Block::StickyPistonNorth | Block::StonePressurePlate
+        | Block::StoneButtonFloorNorth | Block::RepeaterNorth1 | Block::ComparatorNorth
+        | Block::Stone
+        | Block::Cobble
+        | Block::IronOre
+        | Block::DiamondOre
+        | Block::Obsidian
+        | Block::RedstoneOre
+        | Block::LitRedstoneOre
+        | Block::AmberConcrete
+        | Block::Brick
+        | Block::Bedrock => "stone",
         _ => return None,
     })
 }
@@ -82,19 +109,43 @@ struct Clip {
 }
 
 struct Voice {
-    player: SpatialPlayer,
-    position: Vec3,
+    player: VoicePlayer,
     clip_volume: f32,
     id: u64,
     reported: bool,
 }
 
+enum VoicePlayer {
+    World(SpatialPlayer, Vec3),
+    Local(rodio::Player),
+}
+
+impl VoicePlayer {
+    fn set_volume(&self, volume: f32) {
+        match self {
+            Self::World(player, _) => player.set_volume(volume),
+            Self::Local(player) => player.set_volume(volume),
+        }
+    }
+
+    fn playback(&self, listener: &Player) -> (Duration, bool) {
+        match self {
+            Self::World(player, position) => {
+                player.set_emitter_position(relative_position(listener, *position));
+                (player.get_pos(), player.empty())
+            }
+            Self::Local(player) => (player.get_pos(), player.empty()),
+        }
+    }
+}
+
 pub struct BreakAudio {
-    clips: HashMap<&'static str, Vec<Clip>>,
+    clips: HashMap<(&'static str, &'static str), Vec<Clip>>,
     voices: Vec<Voice>,
     output: Option<MixerDeviceSink>,
     device_retry: Option<Instant>,
     gain: f32,
+    player_gain: f32,
     serial: u64,
     log: bool,
 }
@@ -113,6 +164,7 @@ impl BreakAudio {
                     output: None,
                     device_retry: None,
                     gain: 1.,
+                    player_gain: 1.,
                     serial: 0,
                     log,
                 };
@@ -120,7 +172,7 @@ impl BreakAudio {
                 Some(audio)
             }
             Ok(_) => {
-                eprintln!("break_audio_unavailable: no local block sound clips");
+                eprintln!("break_audio_unavailable: no local sound clips");
                 None
             }
             Err(error) => {
@@ -130,7 +182,7 @@ impl BreakAudio {
         }
     }
 
-    fn read_catalog(client: &Path, log: bool) -> io::Result<HashMap<&'static str, Vec<Clip>>> {
+    fn read_catalog(client: &Path, log: bool) -> io::Result<HashMap<(&'static str, &'static str), Vec<Clip>>> {
         // Mojang Java 26.3 version metadata specifies asset index 34.
         let assets = client
             .ancestors()
@@ -143,8 +195,13 @@ impl BreakAudio {
             read_asset(client, &index, "minecraft/sounds.json", 2 * 1024 * 1024)?;
         let definitions: serde_json::Value = serde_json::from_slice(&definition_bytes)?;
         let mut catalog = HashMap::new();
-        for material in EVENTS {
-            let key = format!("block.{material}.break");
+        for (material, action) in EVENTS.into_iter()
+            .flat_map(|material| [(material, "break"), (material, "place")])
+            .chain([("generic", "drink")]) {
+            if action == "break" && !EVENTS[..10].contains(&material) {
+                continue;
+            }
+            let key = if action == "drink" { DRINK_EVENT.to_owned() } else { format!("block.{material}.{action}") };
             let mut clips = Vec::new();
             if let Some(event) = definitions.get(&key).and_then(|value| {
                 SoundEvent::deserialize(value)
@@ -164,7 +221,7 @@ impl BreakAudio {
                 if log {
                     eprintln!("break_audio_loaded event={key} variants={}", clips.len());
                 }
-                catalog.insert(material, clips);
+                catalog.insert((material, action), clips);
             }
         }
         Ok(catalog)
@@ -193,80 +250,123 @@ impl BreakAudio {
         }
     }
 
-    pub fn set_gain(&mut self, gain: f32) {
-        if self.gain != gain {
+    pub fn set_gains(&mut self, gain: f32, player_gain: f32) {
+        if self.gain != gain || self.player_gain != player_gain {
             self.gain = gain;
+            self.player_gain = player_gain;
             for voice in &self.voices {
-                voice.player.set_volume(voice.clip_volume * gain);
+                let category_gain = match voice.player {
+                    VoicePlayer::World(..) => gain,
+                    VoicePlayer::Local(_) => player_gain,
+                };
+                voice.player.set_volume(voice.clip_volume * category_gain);
             }
         }
     }
 
     pub fn play(&mut self, broken: BlockBreak, listener: &Player) {
-        let Some(material) = event(broken.block) else {
+        self.play_block(broken.block, broken.point, "break", listener);
+    }
+
+    pub fn play_placement(&mut self, placed: BlockPlacement, listener: &Player) {
+        self.play_block(placed.block, placed.point, "place", listener);
+    }
+
+    fn play_block(&mut self, block: Block, point: macroquad::math::IVec3, action: &'static str, listener: &Player) {
+        let Some(material) = event(block).or((action == "place").then_some("stone")) else {
             return;
         };
         if self.gain == 0. {
             if self.log {
-                eprintln!("break_audio_muted event=block.{material}.break");
+                eprintln!("break_audio_muted event=block.{material}.{action}");
             }
             return;
         }
         self.prepare_output();
         let Some(output) = &self.output else { return };
-        let Some(clips) = self.clips.get(material) else {
+        let Some(clips) = self.clips.get(&(material, action)).or_else(|| self.clips.get(&("stone", action))) else {
             return;
         };
         if self.voices.len() == MAX_VOICES {
             self.voices.remove(0);
         }
         let clip = &clips[macroquad::rand::gen_range(0, clips.len())];
-        let position = broken.point.as_vec3() + Vec3::splat(0.5);
+        let position = point.as_vec3() + Vec3::splat(0.5);
         let source = relative_position(listener, position);
         let player =
             SpatialPlayer::connect_new(output.mixer(), source, [-0.09, 0., 0.], [0.09, 0., 0.]);
         // Level event 2001 applies 0.8 to the block sound's pitch before sample-specific pitch.
         let pitch = 0.8 * clip.pitch;
-        let gain = clip.volume * self.gain;
+        let clip_volume = clip.volume * if action == "place" { 0.75 } else { 1. };
+        let gain = clip_volume * self.gain;
         player.set_volume(gain);
         player.append(clip.samples.clone().speed(pitch));
         self.serial += 1;
         let id = self.serial;
         if self.log {
             eprintln!(
-                "break_audio_play id={id} event=block.{material}.break sample={} pitch={pitch:.3} gain={gain:.3} point={:?}",
+                "break_audio_play id={id} event=block.{material}.{action} sample={} pitch={pitch:.3} gain={gain:.3} point={:?}",
                 clip.name,
-                broken.point.to_array()
+                point.to_array()
             );
         }
         self.voices.push(Voice {
-            player,
-            position,
-            clip_volume: clip.volume,
+            player: VoicePlayer::World(player, position),
+            clip_volume,
             id,
             reported: false,
         });
     }
 
+    pub fn play_drink(&mut self, tick: u8) {
+        if self.player_gain == 0. {
+            if self.log {
+                eprintln!("drink_audio_muted event={DRINK_EVENT} tick={tick}");
+            }
+            return;
+        }
+        self.prepare_output();
+        let Some(output) = &self.output else { return };
+        let Some(clips) = self.clips.get(&("generic", "drink")) else { return };
+        if self.voices.len() == MAX_VOICES {
+            self.voices.remove(0);
+        }
+        let clip = &clips[macroquad::rand::gen_range(0, clips.len())];
+        let player = rodio::Player::connect_new(output.mixer());
+        let pitch = macroquad::rand::gen_range(0.9, 1.) * clip.pitch;
+        let clip_volume = 0.5 * clip.volume;
+        let gain = clip_volume * self.player_gain;
+        player.set_volume(gain);
+        player.append(clip.samples.clone().speed(pitch));
+        self.serial += 1;
+        let id = self.serial;
+        if self.log {
+            eprintln!("drink_audio_play id={id} event={DRINK_EVENT} tick={tick} sample={} pitch={pitch:.3} gain={gain:.3}", clip.name);
+        }
+        self.voices.push(Voice { player: VoicePlayer::Local(player), clip_volume, id, reported: false });
+    }
+
     pub fn update(&mut self, listener: &Player) {
         self.voices.retain_mut(|voice| {
-            if self.log && !voice.reported && voice.player.get_pos() > Duration::ZERO {
+            let (position, empty) = voice.player.playback(listener);
+            let event = match voice.player {
+                VoicePlayer::World(..) => "break_audio",
+                VoicePlayer::Local(_) => "drink_audio",
+            };
+            if self.log && !voice.reported && position > Duration::ZERO {
                 eprintln!(
-                    "break_audio_rendered id={} position_ms={}",
+                    "{event}_rendered id={} position_ms={}",
                     voice.id,
-                    voice.player.get_pos().as_millis()
+                    position.as_millis()
                 );
                 voice.reported = true;
             }
-            if voice.player.empty() {
+            if empty {
                 if self.log {
-                    eprintln!("break_audio_finished id={}", voice.id);
+                    eprintln!("{event}_finished id={}", voice.id);
                 }
                 return false;
             }
-            voice
-                .player
-                .set_emitter_position(relative_position(listener, voice.position));
             true
         });
     }

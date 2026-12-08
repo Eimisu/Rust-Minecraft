@@ -1,4 +1,5 @@
 use macroquad::prelude::*;
+use rustcraft::hunger::Difficulty;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::io;
@@ -22,12 +23,27 @@ impl Binding {
 
     const MOUSE: [MouseButton; 3] = [MouseButton::Left, MouseButton::Right, MouseButton::Middle];
 
+    fn canonical_key(code: u16) -> u16 {
+        if (KeyCode::Kp0 as u16..=KeyCode::Kp9 as u16).contains(&code) {
+            KeyCode::Key0 as u16 + (code - KeyCode::Kp0 as u16)
+        } else {
+            code
+        }
+    }
+
+    fn canonical(self) -> Self {
+        match self {
+            Self::Key(code) => Self::Key(Self::canonical_key(code)),
+            _ => self,
+        }
+    }
+
     pub fn capture() -> Option<Self> {
         if let Some(key) = get_last_key_pressed() {
             return Some(if key == KeyCode::Escape {
                 Self::Unbound
             } else {
-                Self::key(crate::keyboard::logical_key(key))
+                Self::key(crate::keyboard::logical_key(key)).canonical()
             });
         }
         Self::MOUSE
@@ -38,7 +54,7 @@ impl Binding {
 
     pub fn name(self) -> String {
         use KeyCode::*;
-        match self {
+        match self.canonical() {
             Self::Unbound => "未绑定".into(),
             Self::Mouse(0) => "左键".into(),
             Self::Mouse(1) => "中键".into(),
@@ -99,10 +115,12 @@ pub enum Control {
     Hotbar7,
     Hotbar8,
     Hotbar9,
+    Hotbar10,
+    Command,
 }
 
 impl Control {
-    pub const HOTBAR: [Self; 9] = [
+    pub const HOTBAR: [Self; crate::save::HOTBAR_SLOTS] = [
         Self::Hotbar1,
         Self::Hotbar2,
         Self::Hotbar3,
@@ -112,8 +130,9 @@ impl Control {
         Self::Hotbar7,
         Self::Hotbar8,
         Self::Hotbar9,
+        Self::Hotbar10,
     ];
-    pub const ROWS: [(Self, &'static str, &'static str); 21] = [
+    pub const ROWS: [(Self, &'static str, &'static str); 23] = [
         (Self::Forward, "移动", "向前移动"),
         (Self::Left, "", "向左移动"),
         (Self::Back, "", "向后移动"),
@@ -134,7 +153,9 @@ impl Control {
         (Self::Hotbar7, "", "快捷栏7"),
         (Self::Hotbar8, "", "快捷栏8"),
         (Self::Hotbar9, "", "快捷栏9"),
+        (Self::Hotbar10, "", "快捷栏10"),
         (Self::Perspective, "杂项", "切换视角"),
+        (Self::Command, "", "打开指令"),
     ];
 }
 
@@ -164,6 +185,34 @@ const DEFAULT_BINDINGS: [Binding; 21] = {
         Binding::key(Key9),
     ]
 };
+const DEFAULT_HOTBAR_TEN: Binding = Binding::key(KeyCode::Key0);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Quality {
+    Off,
+    #[default]
+    Balanced,
+    High,
+}
+
+impl Quality {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Balanced,
+            Self::Balanced => Self::High,
+            Self::High => Self::Off,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "关闭",
+            Self::Balanced => "均衡",
+            Self::High => "高",
+        }
+    }
+}
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -172,6 +221,17 @@ pub struct Options {
     pub gui_scale: u8,
     pub fullscreen: bool,
     pub render_distance: u8,
+    pub foliage_motion: Quality,
+    pub item_edges: Quality,
+    pub show_coordinates: bool,
+    pub survival: bool,
+    pub allow_commands: bool,
+    pub keep_inventory: bool,
+    pub fall_damage: bool,
+    pub drowning_damage: bool,
+    pub immediate_respawn: bool,
+    pub natural_regeneration: bool,
+    pub difficulty: Difficulty,
     pub sensitivity: f32,
     pub wheel_sensitivity: f32,
     pub discrete_scroll: bool,
@@ -179,9 +239,14 @@ pub struct Options {
     pub invert_y: bool,
     pub trackpad_look: bool,
     pub trackpad_invert_y: bool,
+    pub toggle_sneak: bool,
+    pub muted: bool,
     pub master_volume: f32,
     pub block_volume: f32,
+    pub player_volume: f32,
     bindings: [Binding; DEFAULT_BINDINGS.len()],
+    hotbar_ten: Binding,
+    command: Binding,
 }
 
 impl Default for Options {
@@ -191,6 +256,17 @@ impl Default for Options {
             gui_scale: 0,
             fullscreen: false,
             render_distance: 4,
+            foliage_motion: Quality::Balanced,
+            item_edges: Quality::Balanced,
+            show_coordinates: false,
+            survival: false,
+            allow_commands: false,
+            keep_inventory: false,
+            fall_damage: true,
+            drowning_damage: true,
+            immediate_respawn: false,
+            natural_regeneration: true,
+            difficulty: Difficulty::Normal,
             sensitivity: 0.5,
             wheel_sensitivity: 1.,
             discrete_scroll: false,
@@ -198,9 +274,14 @@ impl Default for Options {
             invert_y: false,
             trackpad_look: false,
             trackpad_invert_y: false,
+            toggle_sneak: false,
+            muted: false,
             master_volume: 1.,
             block_volume: 1.,
+            player_volume: 1.,
             bindings: DEFAULT_BINDINGS,
+            hotbar_ten: DEFAULT_HOTBAR_TEN,
+            command: Binding::key(KeyCode::Slash),
         }
     }
 }
@@ -225,6 +306,7 @@ impl Options {
                 value.wheel_sensitivity = value.wheel_sensitivity.clamp(0.01, 10.);
                 value.master_volume = value.master_volume.clamp(0., 1.);
                 value.block_volume = value.block_volume.clamp(0., 1.);
+                value.player_volume = value.player_volume.clamp(0., 1.);
                 value.render_distance = value
                     .render_distance
                     .clamp(Self::MIN_RENDER_DISTANCE, Self::MAX_RENDER_DISTANCE);
@@ -247,31 +329,51 @@ impl Options {
 
     #[cfg(target_os = "macos")]
     pub fn block_audio_gain(&self) -> f32 {
-        self.master_volume * self.block_volume
+        if self.muted { 0. } else { self.master_volume * self.block_volume }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn player_audio_gain(&self) -> f32 {
+        if self.muted { 0. } else { self.master_volume * self.player_volume }
     }
 
     pub fn binding(&self, control: Control) -> Binding {
-        self.bindings[control as usize]
+        match control {
+            Control::Hotbar10 => self.hotbar_ten,
+            Control::Command => self.command,
+            _ => self.bindings[control as usize],
+        }
     }
 
     pub fn bind(&mut self, control: Control, binding: Binding) {
-        self.bindings[control as usize] = binding;
+        match control {
+            Control::Hotbar10 => self.hotbar_ten = binding,
+            Control::Command => self.command = binding,
+            _ => self.bindings[control as usize] = binding,
+        }
     }
 
     pub fn default_binding(control: Control) -> Binding {
-        DEFAULT_BINDINGS[control as usize]
+        match control {
+            Control::Hotbar10 => DEFAULT_HOTBAR_TEN,
+            Control::Command => Binding::key(KeyCode::Slash),
+            _ => DEFAULT_BINDINGS[control as usize],
+        }
     }
 
     pub fn reset_bindings(&mut self) {
         self.bindings = DEFAULT_BINDINGS;
+        self.hotbar_ten = DEFAULT_HOTBAR_TEN;
+        self.command = Self::default_binding(Control::Command);
     }
 
     pub fn conflicts(&self, binding: Binding) -> bool {
         binding != Binding::Unbound
             && self
                 .bindings
-                .iter()
-                .filter(|entry| **entry == binding)
+                .into_iter()
+                .chain([self.hotbar_ten, self.command])
+                .filter(|entry| entry.canonical() == binding.canonical())
                 .count()
                 > 1
     }
@@ -299,7 +401,7 @@ impl Input {
     pub fn read() -> Self {
         let keys = |keys: std::collections::HashSet<KeyCode>| {
             keys.into_iter()
-                .map(|key| crate::keyboard::logical_key(key) as u16)
+                .map(|key| Binding::canonical_key(crate::keyboard::logical_key(key) as u16))
                 .collect()
         };
         Self {
@@ -321,7 +423,7 @@ impl Input {
     }
 
     fn matches(&self, binding: Binding, keys: &[u16], mouse: impl Fn(MouseButton) -> bool) -> bool {
-        match binding {
+        match binding.canonical() {
             Binding::Key(key) => keys.contains(&key),
             Binding::Mouse(button) => Binding::MOUSE
                 .into_iter()
@@ -358,6 +460,37 @@ mod tests {
         reloaded.invert_y = false;
         reloaded.trackpad_look = false;
         assert_eq!(reloaded.turn(down), vec2(mouse.x, -mouse.y));
+    }
+
+    #[test]
+    fn tenth_slot_defaults_to_zero_and_keeps_legacy_bindings() {
+        let mut options = Options::default();
+        options.bind(Control::Forward, Binding::key(KeyCode::Up));
+        let mut legacy = serde_json::to_value(&options).unwrap();
+        legacy.as_object_mut().unwrap().remove("hotbar_ten");
+        let mut loaded: Options = serde_json::from_value(legacy).unwrap();
+        assert_eq!(loaded.binding(Control::Forward), Binding::key(KeyCode::Up));
+        assert_eq!(
+            loaded.binding(Control::Hotbar10),
+            Binding::key(KeyCode::Key0)
+        );
+        assert_eq!(
+            Binding::key(KeyCode::Kp0).canonical(),
+            loaded.binding(Control::Hotbar10)
+        );
+        loaded.bind(Control::Forward, Binding::key(KeyCode::Kp0));
+        assert!(loaded.conflicts(Binding::key(KeyCode::Key0)));
+        loaded.bind(Control::Hotbar10, Binding::key(KeyCode::F10));
+        let roundtrip: Options =
+            serde_json::from_slice(&serde_json::to_vec(&loaded).unwrap()).unwrap();
+        assert_eq!(
+            roundtrip.binding(Control::Hotbar10),
+            Binding::key(KeyCode::F10)
+        );
+        assert_eq!(
+            roundtrip.binding(Control::Forward),
+            Binding::key(KeyCode::Kp0)
+        );
     }
 
     #[test]

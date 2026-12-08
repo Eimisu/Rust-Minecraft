@@ -103,3 +103,11 @@ Java 首轮的 23 条客户端断言全部通过，但报告校验脚本把三�
 | 低顶轻按 | 第 1 tick 上升 0.200000 格，第 3 tick 落地 | 第 1 tick 上升 0.118889 格，落地后残留约 0.00334 格间隙 | 第 1 tick 上升 0.200001 格，第 3 tick 落地 |
 
 两端各采 99 个位置。修复包相对 Java 的最大逐 tick 高度误差为 0.0000187 格，低于 0.00005 格阈值。三份 Rust 退出档均通过 CRC 校验，独立重开再保存后的 SHA-256 分别一致。50 项 Release 测试通过，两个手工导出助手依然标记为忽略。同一签名包通过第一人称画面、水流、落沙及飞行跨列编辑回放。原版首轮采样因测试驱动引用旧字段而未通过编译，保留失败日志。样本来自客户端模拟与 Rust 窗口内的脚本输入。冲刺起跳横向轨迹、水下转换与实体输入设备待单独验收。 [Java 客户端](../../dist/m2-ground-jump.ZUhI2z/java-retry/result.json) · [首次失败](../../dist/m2-ground-jump.ZUhI2z/java/process.log) · [旧包数据](../../dist/m2-ground-jump.ZUhI2z/baseline/run/result.json) · [修复包数据](../../dist/m2-ground-jump.ZUhI2z/final/run/result.json) · [Release 测试](../../dist/m2-ground-jump.ZUhI2z/final/tests.log) · [第一人称回归](../../dist/m2-ground-jump.ZUhI2z/final/first-person/result.json) · [方块回归](../../dist/m2-ground-jump.ZUhI2z/final/mechanics/result.json) · [飞行回归](../../dist/m2-ground-jump.ZUhI2z/final/simulation/replay-1/result.json) · [本地签名包](../../dist/m2-ground-jump.ZUhI2z/final/release/Minecraft-macOS.zip)
+
+## 双轴视角、第三人称与移动
+
+进入或恢复游戏时，视角以捕获光标当帧的位置为基准，避免漏掉首批相对位移。M5 签名窗口将合成 AppKit 双轴事件送入游戏，验证触控板上下反转、独立进程读回设置、切回鼠标以及保存后的双轴角度。首轮有额外系统输入混入，隔离该输入后按同一判据通过。两种实体设备分别进行的受控双轴验收仍待执行。 [通过记录](../../dist/m2-controls-movement.IwW2DV/verified/window/result.json) · [首轮记录](../../dist/m2-controls-movement.IwW2DV/final/window/result.json)
+
+F5 的两个第三人称视角显示头、躯干、手臂和腿，使用双层皮肤贴图。角色随实际移动摆动四肢，攻击带动右臂。第三人称隐藏准星。M5 前后视角截图中均有模型，第一人称画面仍通过空手和持石回归。 [前视](../../dist/m2-controls-movement.IwW2DV/verified/avatar/avatar-front/frame.png) · [后视](../../dist/m2-controls-movement.IwW2DV/verified/avatar/avatar-back/frame.png) · [第一人称回归](../../dist/m2-controls-movement.IwW2DV/verified/first-person/result.json)
+
+冲刺起跳使用水平冲量和空中惯性。涉水以角色碰撞体和水面判断接触，按 tick 施加阻力、上浮和下潜。石面冲刺起跳、浅水走停、深水上浮、下潜及出水返回水面共对照 125 个 Java 26.3 位置样本，最大误差为 0.0000373 格。51 项 Release 测试通过。 [Java 原始轨迹](../../dist/m2-controls-movement.IwW2DV/java-surface/result.json) · [Rust 对照](../../dist/m2-controls-movement.IwW2DV/verified/movement/comparison.json) · [测试日志](../../dist/m2-controls-movement.IwW2DV/verified/tests.log) · [本地签名包](../../dist/m2-controls-movement.IwW2DV/verified/release/Minecraft-macOS.zip)

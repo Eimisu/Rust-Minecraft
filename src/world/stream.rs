@@ -58,6 +58,7 @@ impl ChunkStream {
         world
             .columns
             .retain(|&key, _| distance(key) <= self.retain_squared);
+        world.natural_cane_sections.retain(|&[x, _, z]| distance((x, z)) <= self.retain_squared);
         update.evicted = before - world.columns.len();
 
         for _ in 0..LOADS_PER_FRAME {
@@ -268,7 +269,7 @@ mod tests {
             for z in 0..32 {
                 for y in 0..HEIGHT {
                     for x in 0..32 {
-                        crc.update(&[world.get([x, y, z]) as u8]);
+                        crc.update(&(world.get([x, y, z]) as u16).to_le_bytes());
                     }
                 }
             }
@@ -319,7 +320,7 @@ mod tests {
                 for z in z..z + CHUNK {
                     for y in 0..HEIGHT {
                         for x in x..x + CHUNK {
-                            crc.update(&[world.get([x, y, z]) as u8]);
+                            crc.update(&(world.get([x, y, z]) as u16).to_le_bytes());
                         }
                     }
                 }

@@ -778,6 +778,7 @@ dependencies = [
  "crc32fast",
  "libc",
  "macroquad",
+ "objc2",
  "rodio",
  "serde",
  "serde_json",

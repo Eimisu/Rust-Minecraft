@@ -52,7 +52,7 @@ def read_world(path):
     data = path.read_bytes()
     header, _, payload = data.partition(b"\n")
     checksum = zlib.crc32(payload)
-    versions = {f"RUSTCRAFT {version} {checksum:08x}".encode(): version for version in (2, 3, 4, 5)}
+    versions = {f"RUSTCRAFT {version} {checksum:08x}".encode(): version for version in range(2, 48)}
     if header not in versions:
         raise ValueError(f"Unsupported save header or invalid checksum at {path}")
     world = json.loads(payload)
@@ -62,7 +62,7 @@ def read_world(path):
 
 
 def execute(binary, directory, scene, seconds, warmup, fixture=None, stream_check=False,
-            check_column_data=False, check_gpu=False, expected_edits=None):
+            check_column_data=False, check_gpu=False, expected_edits=None, capture_frame=False):
     directory.mkdir()
     settings = {
         "RUSTCRAFT_SAVE": str(directory / "world.json"),
@@ -75,7 +75,7 @@ def execute(binary, directory, scene, seconds, warmup, fixture=None, stream_chec
     result = {"argv": [str(binary)], "environment_overrides": settings}
     if stream_check or check_gpu:
         settings["RUSTCRAFT_M0_LOG"] = "1"
-    if check_gpu and scene == "static":
+    if capture_frame or (check_gpu and scene == "static"):
         settings["RUSTCRAFT_M0_CAPTURE"] = "1"
     save = directory / "world.json"
     try:

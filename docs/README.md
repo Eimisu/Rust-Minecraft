@@ -9,7 +9,7 @@
 | 保存、恢复、故障注入和长时间运行 | [稳定性](../STABILITY.md) |
 | 测量方法、实测数据汇总和优化门槛 | [基准](../BENCHMARKS.md) · [性能设计](../PERFORMANCE.md) |
 | 当前待处理的工程问题 | [技术债](../TECHNICAL_DEBT.md) |
-| 各阶段当时的验收结论 | [M0–M2 历史](history/README.md) |
+| 各阶段当时的验收结论 | [M0–M3 记录](history/README.md) |
 | 测试版下载、校验和已知限制 | [发布说明](releases/0.1.0-m2.md) |
 
 仓库包含源码、锁文件、独立渲染实验和文档。报告里指向 `dist/` 的链接对应维护机上的原始数据。GitHub Releases 用于发布经过检查的游戏压缩包和校验值。

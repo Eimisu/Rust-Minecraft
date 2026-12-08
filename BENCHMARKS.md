@@ -6,7 +6,24 @@
 
 建议提供共享核心的无窗口基准入口，以及使用正式渲染路径的窗口基准入口。前者服务区块、存档、实体和红石，后者服务画面、帧时间和资源压力。控制器接受场景 ID、种子、输入回放、持续时间、渲染配置与输出路径，用测试目录保存副本。记录结果为 JSON/CSV 和可读摘要，附复现命令与提交版本。
 
+## 红石粉密集电路
+
+MacBook Air M5 上运行 65×65 格红石粉网格。保持远端电源接通，切换近端电源 128 次。每次用两电源的距离公式校验全部 4,225 格。计时覆盖一次世界编辑和同步信号更新。最终构建记录的中位数为 **0.597 ms**，p99 为 **1.099 ms**，峰值为 **1.157 ms**。Java 同负载耗时仍待采集。 [汇总 JSON](dist/m3-redstone-wire.xymPIY/final/wire-stress.json) · [128 条原始采样](dist/m3-redstone-wire.xymPIY/final/wire-stress.csv) · [测试日志](dist/m3-redstone-wire.xymPIY/final/tests.log)
+
 ## 场景集
+
+M3 的普通蜘蛛回放验证行为、存档和渲染截图。该轮未采集帧时间、CPU、RSS 或密集实体模拟开销。 [M5 回放](dist/m3-spider-use.bZfYbX/runtime/result.json)
+
+M3 的沙砾回放记录了下落状态、采掘结果和重开。批量下落及生成器 9 的单区块耗时尚无专项测量。 [M5 回放](dist/m3-flint-use.Hgyamh/runtime-pickup/result.json)
+
+M3 岩浆候选在 MacBook Air M5 上记录了新世界静止和区块编辑两个场景。每个场景预热 2 秒、采样 8 秒。帧时间取自程序帧循环，CPU 按一个逻辑核心为 100% 计。首轮与窗口回归有时间重叠，以下数据来自独立重跑。岩浆密集区和 Java 同场景采样待补。 [复测命令](dist/m3-lava-use.OQuIhH/pilot-command.zsh) · [运行元数据](dist/m3-lava-use.OQuIhH/pilot-isolated/run.json)
+
+| 场景 | 平均 FPS | 1% low FPS | p99 帧时间 | CPU | 平均 RSS | 峰值 RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 静止 | 60.01 | 55.26 | 17.92 ms | 18.55% | 153.94 MiB | 167.05 MiB |
+| 区块编辑 | 59.71 | 22.01 | 43.70 ms | 25.63% | 155.25 MiB | 168.16 MiB |
+
+[静止原始数据](dist/m3-lava-use.OQuIhH/pilot-isolated/static-1) · [编辑原始数据](dist/m3-lava-use.OQuIhH/pilot-isolated/edit-1) · [有重叠的首轮](dist/m3-lava-use.OQuIhH/pilot)
 
 | 场景 | 主要测量 | 控制条件 |
 | --- | --- | --- |
@@ -220,3 +237,55 @@ MacBook Air M5，石头、玻璃和挥空在同一隔离世界脚本回放。每
 | 程序启动 | 60.00 | 46.36 | 19.64 ms | 14.86% | 124.87 MiB | 143.47 MiB |
 
 新版在首次攻击前已经打开设备。两轮均验证实际播放和存档。系统呈现时间、GPU 耗时及重复测量仍待采集。 [首个签名包原始结果](dist/m2-break-audio.IxDNRA/rust/replay/result.json) · [最终签名包原始结果](dist/m2-break-audio.IxDNRA/final/rust/replay/result.json) · [最终帧循环 CSV](dist/m2-break-audio.IxDNRA/final/rust/replay/frames.csv) · [最终进程 CSV](dist/m2-break-audio.IxDNRA/final/rust/replay/process.csv)
+
+## 远处树叶衰减候选
+
+MacBook Air M5，锁定依赖的离线 Release 测试。每种候选规模预热 128 次，测量 24 批，每批调用树叶更新函数 128 次。候选与玩家的 X 范围重叠，Z 方向超过活动半径。表中是各批平均单刻耗时的中位数，覆盖该函数的 CPU 耗时。FPS、系统呈现时间、GPU、整进程内存及 Java 性能对比待独立测量。
+
+| 远处候选数 | 改动前（µs/刻） | 改动后（µs/刻） |
+| ---: | ---: | ---: |
+| 0 | 0.0156 | 0.0104 |
+| 1 | 0.0176 | 0.0160 |
+| 1,024 | 14.84 | 0.49 |
+| 8,192 | 142.14 | 0.47 |
+
+各条件均校验候选与编辑记录数量。保存了两版的构建命令、源码 SHA-256、基础提交、工具链和原始批次数据。 [命令脚本](dist/m3-leaf-revisit.8vqznW/bench.zsh) · [前测 CSV](dist/m3-leaf-revisit.8vqznW/before/samples.csv) · [后测 CSV](dist/m3-leaf-revisit.8vqznW/after/samples.csv) · [统计 JSON](dist/m3-leaf-revisit.8vqznW/benchmark.json) · [前测源码清单](dist/m3-leaf-revisit.8vqznW/before/source.sha256) · [后测源码清单](dist/m3-leaf-revisit.8vqznW/after/source.sha256)
+
+## 地下天空光首次性能对照
+
+同一台 M5、同一份生成器 6 存档和视角依次运行加入天空光前后的签名包。每组预热 4 秒、采样 12 秒。帧时间测量程序帧循环，CPU 使用单核心百分比，RSS 使用 MiB。连续编辑在镜头附近交替改变跨区块的两格。 [脚本与参数](dist/m3-sky-light.0ANxGG/benchmark-pair.py) · [四组原始帧、进程采样和日志](dist/m3-sky-light.0ANxGG/benchmark-surface/)
+
+| 场景 | 平均 FPS | 1% low FPS | p99（ms） | CPU（%） | RSS 平均／峰值（MiB） | 采样期网格累计（ms） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 静止・改动前 | 57.58 | 10.80 | 18.18 | 17.56 | 168.27／168.83 | 0.00 |
+| 静止・改动后 | 60.00 | 51.47 | 17.96 | 16.26 | 165.99／166.11 | 0.00 |
+| 连续编辑・改动前 | 59.79 | 21.71 | 45.39 | 28.61 | 167.95／167.97 | 2377.03 |
+| 连续编辑・改动后 | 59.84 | 21.62 | 45.86 | 28.62 | 167.28／167.31 | 2496.46 |
+
+连续编辑的网格累计时间在这次采样增加约 5%。静止场景的初次网格构建累计时间从 152.63 ms 增至 213.43 ms。此前使用地下视角运行时，假定的连续编辑点在绘制半径之外，日志没有任何采样期网格重建。该记录保留供查阅，连续编辑使用表内地表视角重测。静止帧尾波动和长时间表现仍待多轮测量。 [地表结果](dist/m3-sky-light.0ANxGG/benchmark-surface/result.json) · [地下试测](dist/m3-sky-light.0ANxGG/benchmark/result.json)
+
+## 红石灯与红石火把照明短测
+
+同一台 MacBook Air M5 依次运行两个签名包，使用同一份含亮灯和亮火把的测试存档。每组预热 4 秒，采样 12 秒。帧时间来自程序帧循环，CPU 以单核 100% 计。系统呈现时间、GPU 和长期表现待采集。 [运行命令与统计 JSON](dist/m3-lamp-light.eBL3aC/benchmark/result.json) · [原始 CSV 和进程日志](dist/m3-lamp-light.eBL3aC/benchmark/)
+
+| 场景 | 平均 FPS | 1% low FPS | p99（ms） | CPU（%） | RSS 平均／峰值（MiB） | 采样期网格累计（ms） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 静止・改动前 | 60.00 | 47.39 | 18.15 | 16.33 | 166.61／166.67 | 0.00 |
+| 静止・改动后 | 60.00 | 51.37 | 18.10 | 18.46 | 168.58／168.64 | 0.00 |
+| 连续编辑・改动前 | 59.48 | 21.49 | 46.05 | 27.01 | 168.48／168.55 | 2356.99 |
+| 连续编辑・改动后 | 59.61 | 21.40 | 46.15 | 28.49 | 167.90／168.08 | 2489.10 |
+
+本次连续编辑采样的网格累计时间增加 5.6%，p99 增加约 0.10 ms。采样阶段的编辑为镜头附近的重复方块修改。灯具密集布置和频繁开关需要独立测试。 [基准脚本](dist/m3-sky-light.0ANxGG/benchmark-pair.py)
+
+## 半砖天空光遮挡短测
+
+M5 同一地表存档和视角，比较本轮前后的本地签名包。每组预热 4 秒，采样 12 秒。帧时间来自游戏帧循环，CPU 以单核 100% 计。 [命令与原始数据](dist/m3-sky-material.IPyIK2/benchmark/result.json)
+
+| 场景 | 平均 FPS | 1% low FPS | p99（ms） | CPU（%） | RSS 平均／峰值（MiB） | 网格累计（ms） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 静止・改动前 | 60.00 | 55.13 | 18.00 | 16.04 | 166.19／166.20 | 0.00 |
+| 静止・改动后 | 60.00 | 55.32 | 18.00 | 15.76 | 166.39／166.42 | 0.00 |
+| 连续编辑・改动前 | 59.42 | 21.46 | 46.31 | 29.02 | 167.11／167.12 | 2581.12 |
+| 连续编辑・改动后 | 58.56 | 21.18 | 46.88 | 30.48 | 167.12／167.14 | 2715.86 |
+
+单次连续编辑短测的网格累计时间增加约 5.2%。多轮采样、密集半砖场景和系统呈现时间仍待测。 [四组帧时间和进程样本](dist/m3-sky-material.IPyIK2/benchmark/)

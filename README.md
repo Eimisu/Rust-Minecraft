@@ -12,7 +12,7 @@ Rust Minecraft（工程名 RustCraft）是用 Rust 编写的独立体素沙盒�
 
 - 按需生成和卸载区块，支持跨区块探索、放置和破坏方块。
 - 支持快捷栏、创造背包、第一及第三人称视角和触控板上下视角反转。
-- 存档具备完整性校验、备份恢复和旧格式迁移。当前世界高度为 56 格，水平坐标也有实现上限。
+- 存档具备完整性校验、备份恢复和旧格式迁移。公开的 M2 包使用 56 格高度。M3 本地候选的新世界支持 Y=-64 至 319，旧世界按存档中的生成器版本读取。
 - 完整生存、红石、生物、联机、Mod 和外部光影仍在路线图中。
 
 ## 从源码构建
@@ -27,4 +27,4 @@ RUSTCRAFT_DIST_DIR=dist/local-build bash scripts/build-macos.sh
 
 打包会输出标准 macOS `.app` 和供下载的 `.zip`。应用附带自绘回退素材和第三方许可证声明。可选 Java 26.3 兼容资源从用户已有的本地安装读取。
 
-[项目文档](docs/README.md) · [M0–M2 历史](docs/history/README.md) · [M2 发布说明](docs/releases/0.1.0-m2.md)
+[项目文档](docs/README.md) · [M0–M3 验收记录](docs/history/README.md) · [M2 发布说明](docs/releases/0.1.0-m2.md)
